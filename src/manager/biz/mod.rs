@@ -8,6 +8,7 @@ mod password;
 pub mod password_change;
 pub mod platform_settings;
 mod profile;
+pub mod support;
 mod token;
 
 pub use token::Claims;

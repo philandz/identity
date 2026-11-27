@@ -217,6 +217,14 @@ impl IdentityBiz {
             .await
             .map_err(Self::map_internal_error)?;
 
+        // A disabled account, or one whose type changed (the type is a token
+        // claim), must not keep using tokens issued before the change.
+        let type_changed = next_user_type != user_type_from_db(&existing.user_type);
+        let now_disabled = next_status != BaseStatus::BsActive && is_current_active;
+        if type_changed || now_disabled {
+            self.end_sessions(user_id).await?;
+        }
+
         let user = self
             .repo
             .find_user_by_id(user_id)

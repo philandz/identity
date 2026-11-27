@@ -637,4 +637,113 @@ impl IdentityService for IdentityHandler {
             .await?;
         Ok(Response::new(resp))
     }
+    // -- Sessions and super-admin support actions ------------------------
+
+    async fn check_session(
+        &self,
+        request: Request<crate::pb::service::identity::CheckSessionRequest>,
+    ) -> Result<Response<crate::pb::service::identity::CheckSessionResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        Ok(Response::new(self.biz.check_session(&token).await?))
+    }
+
+    async fn force_sign_out_user(
+        &self,
+        request: Request<crate::pb::service::identity::AdminUserRef>,
+    ) -> Result<Response<crate::pb::service::identity::AdminActionResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.force_sign_out_user(&claims.sub, &req.user_id).await?))
+    }
+
+    async fn send_password_reset_admin(
+        &self,
+        request: Request<crate::pb::service::identity::AdminUserRef>,
+    ) -> Result<Response<crate::pb::service::identity::AdminActionResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.send_password_reset_admin(&claims.sub, &req.user_id).await?))
+    }
+
+    async fn change_user_email_admin(
+        &self,
+        request: Request<crate::pb::service::identity::ChangeUserEmailAdminRequest>,
+    ) -> Result<Response<crate::pb::service::identity::GetUserResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.change_user_email_admin(&claims.sub, &req.user_id, &req.email).await?))
+    }
+
+    async fn unlink_google_admin(
+        &self,
+        request: Request<crate::pb::service::identity::AdminUserRef>,
+    ) -> Result<Response<crate::pb::service::identity::GetUserResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.unlink_google_admin(&claims.sub, &req.user_id).await?))
+    }
+
+    async fn transfer_organization_owner_admin(
+        &self,
+        request: Request<crate::pb::service::identity::TransferOrganizationOwnerAdminRequest>,
+    ) -> Result<Response<crate::pb::service::identity::AdminActionResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.transfer_organization_owner_admin(&claims.sub, &req.org_id, &req.new_owner_user_id).await?))
+    }
+
+    async fn add_org_member_admin(
+        &self,
+        request: Request<crate::pb::service::identity::OrgMemberAdminRequest>,
+    ) -> Result<Response<crate::pb::service::identity::AdminActionResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.add_org_member_admin(&claims.sub, &req.org_id, &req.user_id, req.role).await?))
+    }
+
+    async fn change_org_member_role_admin(
+        &self,
+        request: Request<crate::pb::service::identity::OrgMemberAdminRequest>,
+    ) -> Result<Response<crate::pb::service::identity::AdminActionResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.change_org_member_role_admin(&claims.sub, &req.org_id, &req.user_id, req.role).await?))
+    }
+
+    async fn remove_org_member_admin(
+        &self,
+        request: Request<crate::pb::service::identity::OrgMemberAdminRequest>,
+    ) -> Result<Response<crate::pb::service::identity::AdminActionResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.remove_org_member_admin(&claims.sub, &req.org_id, &req.user_id).await?))
+    }
+
+    async fn revoke_invitation_admin(
+        &self,
+        request: Request<crate::pb::service::identity::RevokeInvitationAdminRequest>,
+    ) -> Result<Response<crate::pb::service::identity::AdminActionResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.revoke_invitation_admin(&claims.sub, &req.org_id, &req.invitation_id).await?))
+    }
+
+    async fn get_organization_impact_admin(
+        &self,
+        request: Request<crate::pb::service::identity::GetOrganizationAdminRequest>,
+    ) -> Result<Response<crate::pb::service::identity::OrganizationImpact>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        Ok(Response::new(self.biz.organization_impact_admin(&claims.sub, &req.org_id).await?))
+    }
 }

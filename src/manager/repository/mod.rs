@@ -514,6 +514,114 @@ impl IdentityRepository {
     }
 
     // -----------------------------------------------------------------------
+    // Super-admin support actions
+    // -----------------------------------------------------------------------
+
+    /// End every session issued until now (tokens with an earlier `iat` are refused).
+    /// One second ahead so a token minted in the current second is also cut.
+    pub async fn cut_tokens_now(&self, user_id: &str) -> Result<u64, sqlx::Error> {
+        let users = table_name(philand_table::table::USERS);
+        let res = sqlx::query(&format!(
+            "UPDATE {users} SET tokens_valid_after = CURRENT_TIMESTAMP + INTERVAL 1 SECOND, \
+                 updated_at = updated_at WHERE id = ?"
+        ))
+        .bind(user_id)
+        .execute(&*self.pool)
+        .await?;
+        Ok(res.rows_affected())
+    }
+
+    pub async fn update_user_email(&self, user_id: &str, email: &str) -> Result<u64, sqlx::Error> {
+        let users = table_name(philand_table::table::USERS);
+        let res = sqlx::query(&format!("UPDATE {users} SET email = ? WHERE id = ?"))
+            .bind(email)
+            .bind(user_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(res.rows_affected())
+    }
+
+    pub async fn unlink_google(&self, user_id: &str) -> Result<(), sqlx::Error> {
+        let users = table_name(philand_table::table::USERS);
+        sqlx::query(&format!(
+            "UPDATE {users} SET google_id = NULL, google_email = NULL, google_avatar = NULL WHERE id = ?"
+        ))
+        .bind(user_id)
+        .execute(&*self.pool)
+        .await?;
+        sqlx::query("DELETE FROM user_oauth_providers WHERE user_id = ? AND provider = 'google'")
+            .bind(user_id)
+            .execute(&*self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Membership row in any status: (role, status).
+    pub async fn find_org_membership_any(
+        &self,
+        org_id: &str,
+        user_id: &str,
+    ) -> Result<Option<(String, String)>, sqlx::Error> {
+        let members = table_name(philand_table::table::ORGANIZATION_MEMBERS);
+        let row = sqlx::query(&format!(
+            "SELECT org_role, status FROM {members} WHERE org_id = ? AND user_id = ? LIMIT 1"
+        ))
+        .bind(org_id)
+        .bind(user_id)
+        .fetch_optional(&*self.pool)
+        .await?;
+        match row {
+            Some(r) => Ok(Some((r.try_get("org_role")?, r.try_get("status")?))),
+            None => Ok(None),
+        }
+    }
+
+    /// Set role and status on an existing membership row (reactivates a disabled one).
+    pub async fn set_org_membership(
+        &self,
+        org_id: &str,
+        user_id: &str,
+        role: OrgRole,
+        status: MemberStatus,
+    ) -> Result<u64, sqlx::Error> {
+        let members = table_name(philand_table::table::ORGANIZATION_MEMBERS);
+        let res = sqlx::query(&format!(
+            "UPDATE {members} SET org_role = ?, status = ? WHERE org_id = ? AND user_id = ?"
+        ))
+        .bind(org_role_to_db(role))
+        .bind(member_status_to_db(status))
+        .bind(org_id)
+        .bind(user_id)
+        .execute(&*self.pool)
+        .await?;
+        Ok(res.rows_affected())
+    }
+
+    /// (active members, pending unexpired invitations) for an organization.
+    pub async fn organization_counts(&self, org_id: &str) -> Result<(i64, i64), sqlx::Error> {
+        let members = table_name(philand_table::table::ORGANIZATION_MEMBERS);
+        let invitations = table_name(philand_table::table::ORGANIZATION_INVITATIONS);
+        let active: i64 = sqlx::query(&format!(
+            "SELECT COUNT(*) AS count FROM {members} WHERE org_id = ? AND status = ?"
+        ))
+        .bind(org_id)
+        .bind(member_status_to_db(MemberStatus::MsActive))
+        .fetch_one(&*self.pool)
+        .await?
+        .try_get("count")?;
+        let pending: i64 = sqlx::query(&format!(
+            "SELECT COUNT(*) AS count FROM {invitations} \
+             WHERE org_id = ? AND status = ? AND expires_at > NOW()"
+        ))
+        .bind(org_id)
+        .bind(invitation_status_to_db(InvitationStatus::IsPending))
+        .fetch_one(&*self.pool)
+        .await?
+        .try_get("count")?;
+        Ok((active, pending))
+    }
+
+    // -----------------------------------------------------------------------
     // Admin audit trail
     // -----------------------------------------------------------------------
 
