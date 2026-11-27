@@ -63,9 +63,15 @@ impl IdentityBiz {
             .await
             .map_err(Self::map_internal_error)?;
         if caller_role.is_none() {
-            return Err(Status::permission_denied(
-                "Caller is not a member of this organization",
-            ));
+            // Platform admins may look into any organization (read only).
+            self.require_permission(
+                caller_user_id,
+                crate::manager::biz::authz::Permission::ManageAnyOrganization,
+            )
+            .await
+            .map_err(|_| {
+                Status::permission_denied("Caller is not a member of this organization")
+            })?;
         }
 
         let members = self
@@ -417,12 +423,23 @@ impl IdentityBiz {
             .repo
             .find_org_member_role(org_id, caller_user_id)
             .await
-            .map_err(Self::map_internal_error)?
-            .ok_or_else(|| Status::permission_denied("Caller is not an active org member"))?;
-        if !matches!(caller_role, OrgRole::OrOwner | OrgRole::OrAdmin) {
-            return Err(Status::permission_denied(
-                "Only owner/admin can view invitations",
-            ));
+            .map_err(Self::map_internal_error)?;
+        match caller_role {
+            Some(OrgRole::OrOwner | OrgRole::OrAdmin) => {}
+            Some(_) => {
+                return Err(Status::permission_denied(
+                    "Only owner/admin can view invitations",
+                ));
+            }
+            None => {
+                // Platform admins may look into any organization (read only).
+                self.require_permission(
+                    caller_user_id,
+                    crate::manager::biz::authz::Permission::ManageAnyOrganization,
+                )
+                .await
+                .map_err(|_| Status::permission_denied("Caller is not an active org member"))?;
+            }
         }
 
         self.repo
