@@ -161,8 +161,13 @@ impl IdentityBiz {
         let valid = philand_crypto::verify_password(password, &db_user.password_hash)
             .map_err(Self::map_internal_error)?;
         if !valid {
+            self.note_login_failure(&db_user.id).await;
             return Err(Status::unauthenticated("Invalid credentials"));
         }
+        // A disabled account must not be able to sign in (checked after the
+        // password so the response does not reveal which accounts exist).
+        ensure_active(&db_user.status)?;
+        self.note_login_success(&db_user.id).await;
 
         let org_rows = self
             .repo
@@ -295,6 +300,8 @@ impl IdentityBiz {
                 .await
                 .map_err(Self::map_internal_error)?
         };
+        ensure_active(&db_user.status)?;
+        self.note_login_success(&db_user.id).await;
 
         let org_rows = self
             .repo
@@ -381,6 +388,8 @@ impl IdentityBiz {
             .await
             .map_err(Self::map_internal_error)?
             .ok_or_else(|| Status::not_found("User not found"))?;
+        ensure_active(&db_user.status)?;
+        self.note_seen(&db_user.id).await;
 
         // Determine default org (same logic as login)
         let org_rows = self
@@ -405,4 +414,16 @@ impl IdentityBiz {
             access_token: new_token,
         })
     }
+}
+
+/// Reject sign-in / refresh for accounts an admin has disabled.
+#[allow(clippy::result_large_err)]
+fn ensure_active(status: &str) -> Result<(), Status> {
+    if matches!(
+        base_status_from_db(status),
+        BaseStatus::BsDisabled | BaseStatus::BsBlocked | BaseStatus::BsDeleted
+    ) {
+        return Err(Status::permission_denied("Account is disabled"));
+    }
+    Ok(())
 }

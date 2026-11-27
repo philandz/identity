@@ -494,7 +494,11 @@ impl IdentityService for IdentityHandler {
         &self,
         request: Request<GetResendConfigRequest>,
     ) -> Result<Response<GetResendConfigResponse>, Status> {
-        let _ = extract_bearer_token(&request)?;
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        self.biz
+            .require_permission(&claims.sub, crate::manager::biz::authz::Permission::ManageAnyUser)
+            .await?;
         let resp = self.biz.get_resend_config().await?;
         Ok(Response::new(resp))
     }
@@ -550,7 +554,11 @@ impl IdentityService for IdentityHandler {
         &self,
         request: Request<GetSystemConfigRequest>,
     ) -> Result<Response<GetSystemConfigResponse>, Status> {
-        let _ = extract_bearer_token(&request)?;
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        self.biz
+            .require_permission(&claims.sub, crate::manager::biz::authz::Permission::ManageAnyUser)
+            .await?;
         Ok(Response::new(self.biz.get_system_config().await?))
     }
 
@@ -570,6 +578,62 @@ impl IdentityService for IdentityHandler {
                 req.default_locale,
                 req.mail_from_address,
             )
+            .await?;
+        Ok(Response::new(resp))
+    }
+    // -- Super-admin audit trail ----------------------------------------
+
+    async fn record_audit_log(
+        &self,
+        request: Request<crate::pb::service::identity::RecordAuditLogRequest>,
+    ) -> Result<Response<crate::pb::service::identity::RecordAuditLogResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let resp = self
+            .biz
+            .record_audit_log(&claims.sub, &claims.email, request.into_inner())
+            .await?;
+        Ok(Response::new(resp))
+    }
+
+    async fn list_audit_logs(
+        &self,
+        request: Request<crate::pb::service::identity::ListAuditLogsRequest>,
+    ) -> Result<Response<crate::pb::service::identity::ListAuditLogsResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let resp = self
+            .biz
+            .list_audit_logs(&claims.sub, request.into_inner())
+            .await?;
+        Ok(Response::new(resp))
+    }
+
+    async fn list_user_memberships_admin(
+        &self,
+        request: Request<crate::pb::service::identity::ListUserMembershipsAdminRequest>,
+    ) -> Result<Response<crate::pb::service::identity::ListUserMembershipsAdminResponse>, Status>
+    {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        let resp = self
+            .biz
+            .list_user_memberships_admin(&claims.sub, &req.user_id)
+            .await?;
+        Ok(Response::new(resp))
+    }
+
+    async fn verify_admin_password(
+        &self,
+        request: Request<crate::pb::service::identity::VerifyAdminPasswordRequest>,
+    ) -> Result<Response<crate::pb::service::identity::VerifyAdminPasswordResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        let resp = self
+            .biz
+            .verify_admin_password(&claims.sub, &req.password)
             .await?;
         Ok(Response::new(resp))
     }

@@ -31,6 +31,18 @@ pub struct DbUser {
     pub deleted_at: Option<DateTime<Utc>>,
     pub created_by: Option<String>,
     pub updated_by: Option<String>,
+    // Sign-in activity (migration 20261127100001). `default` keeps older
+    // SELECTs that don't project these columns working.
+    #[sqlx(default)]
+    pub last_login_at: Option<DateTime<Utc>>,
+    #[sqlx(default)]
+    pub last_seen_at: Option<DateTime<Utc>>,
+    #[sqlx(default)]
+    pub login_count: Option<u32>,
+    #[sqlx(default)]
+    pub failed_login_count: Option<u32>,
+    #[sqlx(default)]
+    pub tokens_valid_after: Option<DateTime<Utc>>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -235,6 +247,11 @@ impl From<DbUser> for user::User {
                 status: status as i32,
             }),
             email: db_user.email.clone(),
+            has_password: !db_user.password_hash.is_empty(),
+            last_login_at: db_user.last_login_at.map(|t| t.timestamp_millis()).unwrap_or(0),
+            last_seen_at: db_user.last_seen_at.map(|t| t.timestamp_millis()).unwrap_or(0),
+            login_count: db_user.login_count.unwrap_or(0) as i32,
+            failed_login_count: db_user.failed_login_count.unwrap_or(0) as i32,
             password_hash: db_user.password_hash,
             // Fallback chain: explicit display_name (after backfill) → email local-part.
             // Legacy v1 rows had only `name`; the migration backfills display_name

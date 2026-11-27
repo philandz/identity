@@ -1,4 +1,5 @@
 mod admin;
+pub mod audit;
 mod auth;
 pub mod authz;
 pub mod contacts;
