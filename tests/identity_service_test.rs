@@ -907,3 +907,38 @@ async fn test_platform_admin_reads_any_org_members_and_invitations() {
         tonic::Code::PermissionDenied
     );
 }
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_admin_cannot_delete_user_who_still_owns_an_organization() {
+    let (mut client, pool) = setup().await;
+    let (_, owner_id, org_id) =
+        register_and_login(&mut client, "owner-del@example.com", "Owner Del").await;
+    let (_, admin_id, _) =
+        register_and_login(&mut client, "root-del@example.com", "Root Del").await;
+    sqlx::query("UPDATE users SET user_type = 'super_admin' WHERE id = ?")
+        .bind(&admin_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let config = philand_configs::IdentityServiceConfig::from_env().expect("identity config");
+    let biz = IdentityBiz::new(
+        IdentityRepository::from_pool(Arc::new(pool.clone())),
+        config,
+        None,
+        Arc::new(philand_notify::NoopMailer::new()),
+    );
+
+    // The owner still has an organization: a clear, actionable refusal, not an internal error.
+    let err = match biz.delete_user(&admin_id, &owner_id).await {
+        Err(err) => err,
+        Ok(_) => panic!("owner of an organization must not be deletable"),
+    };
+    assert_eq!(err.code(), tonic::Code::FailedPrecondition);
+    assert!(err.message().contains("organization"), "{}", err.message());
+
+    // Once the organization is gone the user can be deleted.
+    biz.delete_organization_admin(&admin_id, &org_id).await.unwrap();
+    biz.delete_user(&admin_id, &owner_id).await.unwrap();
+}

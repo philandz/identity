@@ -267,6 +267,19 @@ impl IdentityBiz {
             }
         }
 
+        // The database refuses to drop an owner while their organizations exist; say so plainly
+        // instead of surfacing a foreign-key error as an internal failure.
+        let owned = self
+            .repo
+            .count_organizations_owned_by(user_id)
+            .await
+            .map_err(Self::map_internal_error)?;
+        if owned > 0 {
+            return Err(Status::failed_precondition(format!(
+                "User owns {owned} organization(s); delete or reassign them first"
+            )));
+        }
+
         self.repo
             .delete_user(user_id)
             .await

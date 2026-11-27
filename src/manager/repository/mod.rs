@@ -360,6 +360,19 @@ impl IdentityRepository {
         row.try_get("count")
     }
 
+    /// How many organizations name this user as their owner (they block deleting the user).
+    pub async fn count_organizations_owned_by(&self, user_id: &str) -> Result<i64, sqlx::Error> {
+        let organizations = table_name(philand_table::table::ORGANIZATIONS);
+        let row = sqlx::query(&format!(
+            "SELECT COUNT(*) as count FROM {organizations} WHERE owner_user_id = ?"
+        ))
+        .bind(user_id)
+        .fetch_one(&*self.pool)
+        .await?;
+
+        row.try_get("count")
+    }
+
     pub async fn update_user_admin(
         &self,
         user_id: &str,
