@@ -1,3 +1,6 @@
+mod workspace;
+pub use workspace::{OrgModuleRow, UserPreferencesRow};
+
 use crate::converters::{
     base_status_to_db, invitation_status_from_db, invitation_status_to_db, member_status_from_db,
     member_status_to_db, org_role_from_db, org_role_to_db, user_type_to_db, DbOrganization,

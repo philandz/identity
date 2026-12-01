@@ -746,4 +746,70 @@ impl IdentityService for IdentityHandler {
         let req = request.into_inner();
         Ok(Response::new(self.biz.organization_impact_admin(&claims.sub, &req.org_id).await?))
     }
+
+    // -- Workspace modules & user preferences (plan 2026-12-01 M1) --------
+
+    async fn list_org_modules(
+        &self,
+        request: Request<crate::pb::service::identity::ListOrgModulesRequest>,
+    ) -> Result<Response<crate::pb::service::identity::ListOrgModulesResponse>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        let modules = self.biz.list_org_modules(&claims.sub, &req.org_id).await?;
+        Ok(Response::new(
+            crate::pb::service::identity::ListOrgModulesResponse { modules },
+        ))
+    }
+
+    async fn set_org_module(
+        &self,
+        request: Request<crate::pb::service::identity::SetOrgModuleRequest>,
+    ) -> Result<Response<crate::pb::service::identity::OrgModule>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let req = request.into_inner();
+        let m = self
+            .biz
+            .set_org_module(&claims.sub, &req.org_id, &req.module_key, req.enabled)
+            .await?;
+        Ok(Response::new(m))
+    }
+
+    async fn is_module_enabled(
+        &self,
+        request: Request<crate::pb::service::identity::IsModuleEnabledRequest>,
+    ) -> Result<Response<crate::pb::service::identity::IsModuleEnabledResponse>, Status> {
+        let req = request.into_inner();
+        let enabled = self
+            .biz
+            .is_module_enabled(&req.org_id, &req.module_key)
+            .await?;
+        Ok(Response::new(
+            crate::pb::service::identity::IsModuleEnabledResponse { enabled },
+        ))
+    }
+
+    async fn get_user_preferences(
+        &self,
+        request: Request<crate::pb::service::identity::GetUserPreferencesRequest>,
+    ) -> Result<Response<crate::pb::service::identity::UserPreferences>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        Ok(Response::new(
+            self.biz.get_user_preferences(&claims.sub).await?,
+        ))
+    }
+
+    async fn update_user_preferences(
+        &self,
+        request: Request<crate::pb::service::identity::UserPreferences>,
+    ) -> Result<Response<crate::pb::service::identity::UserPreferences>, Status> {
+        let token = extract_bearer_token(&request)?;
+        let claims = self.biz.verify_jwt(&token).await?;
+        let prefs = request.into_inner();
+        Ok(Response::new(
+            self.biz.update_user_preferences(&claims.sub, prefs).await?,
+        ))
+    }
 }

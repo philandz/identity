@@ -10,6 +10,7 @@ pub mod platform_settings;
 mod profile;
 pub mod support;
 mod token;
+pub mod workspace;
 
 pub use token::Claims;
 
