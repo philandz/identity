@@ -22,13 +22,31 @@ pub const MODULES: [(&str, bool); 6] = [
 /// "finance" is the product's core and cannot be turned off.
 pub const ALWAYS_ON: &str = "finance";
 
-pub const THEMES: [&str; 6] = [
+/// Theme ids (ADR-0006). The six ADR-0005 ids stay valid so a web client built
+/// without the UI refresh still reads its own theme back; the web maps them to
+/// the new ids when the refresh is on.
+pub const THEMES: [&str; 19] = [
+    // ADR-0005
     "light",
     "dark",
     "neon-lime",
     "cotton-candy",
     "ocean",
     "sunset",
+    // ADR-0006
+    "almanac",
+    "private-bank",
+    "ledger-blue",
+    "celadon",
+    "deep-night",
+    "candy",
+    "neon",
+    "notebook",
+    "tropical",
+    "paper",
+    "zen",
+    "tet",
+    "high-contrast",
 ];
 pub const COLOR_MODES: [&str; 3] = ["system", "light", "dark"];
 pub const FONT_SCALES: [&str; 3] = ["sm", "md", "lg"];
@@ -291,6 +309,22 @@ mod tests {
         .unwrap();
         assert_eq!(p.hidden_modules, vec!["planner".to_string()]);
         assert!(normalize_preferences(prefs("pink", "system", "md", &[])).is_err());
+        // ADR-0006 ids are accepted and stored as sent, old ids too.
+        for t in [
+            "almanac",
+            "deep-night",
+            "high-contrast",
+            "tet",
+            "light",
+            "sunset",
+        ] {
+            assert_eq!(
+                normalize_preferences(prefs(t, "system", "md", &[]))
+                    .unwrap()
+                    .theme,
+                t
+            );
+        }
         assert!(normalize_preferences(prefs("light", "auto", "md", &[])).is_err());
         assert!(normalize_preferences(prefs("light", "system", "xl", &[])).is_err());
     }
