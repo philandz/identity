@@ -1,4 +1,5 @@
 mod admin;
+pub mod audit;
 mod auth;
 pub mod authz;
 pub mod contacts;
@@ -7,7 +8,9 @@ mod password;
 pub mod password_change;
 pub mod platform_settings;
 mod profile;
+pub mod support;
 mod token;
+pub mod workspace;
 
 pub use token::Claims;
 

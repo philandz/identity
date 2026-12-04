@@ -836,3 +836,111 @@ async fn test_invitee_answers_invitations_in_app() {
         .unwrap()
         .is_empty());
 }
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_platform_admin_reads_any_org_members_and_invitations() {
+    let (mut client, pool) = setup().await;
+    let (owner_token, owner_id, org_id) =
+        register_and_login(&mut client, "owner-adm@example.com", "Owner Adm").await;
+    let (admin_token, admin_id, _) =
+        register_and_login(&mut client, "root-adm@example.com", "Root Adm").await;
+    let (_, plain_id, _) =
+        register_and_login(&mut client, "plain-adm@example.com", "Plain Adm").await;
+    sqlx::query("UPDATE users SET user_type = 'super_admin' WHERE id = ?")
+        .bind(&admin_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    client
+        .invite_member(with_bearer(
+            InviteMemberRequest {
+                org_id: org_id.clone(),
+                invitee_email: "guest-adm@example.com".to_string(),
+                org_role: OrgRole::OrMember as i32,
+            },
+            &owner_token,
+        ))
+        .await
+        .unwrap();
+
+    // The platform admin is not a member but can read both lists.
+    let members = client
+        .list_org_members(with_bearer(
+            ListOrgMembersRequest {
+                org_id: org_id.clone(),
+            },
+            &admin_token,
+        ))
+        .await
+        .unwrap()
+        .into_inner()
+        .members;
+    assert!(members.iter().any(|m| m.user_id == owner_id));
+
+    let config = philand_configs::IdentityServiceConfig::from_env().expect("identity config");
+    let biz = IdentityBiz::new(
+        IdentityRepository::from_pool(Arc::new(pool.clone())),
+        config,
+        None,
+        Arc::new(philand_notify::NoopMailer::new()),
+    );
+    let invites = biz.list_org_invitations(&admin_id, &org_id).await.unwrap();
+    assert_eq!(invites.len(), 1);
+    assert_eq!(invites[0].invitee_email, "guest-adm@example.com");
+
+    // A regular non-member still gets nothing.
+    assert_eq!(
+        biz.list_org_invitations(&plain_id, &org_id)
+            .await
+            .err()
+            .expect("non-member must be denied")
+            .code(),
+        tonic::Code::PermissionDenied
+    );
+    assert_eq!(
+        biz.list_org_members(&plain_id, &org_id)
+            .await
+            .unwrap_err()
+            .code(),
+        tonic::Code::PermissionDenied
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn test_admin_cannot_delete_user_who_still_owns_an_organization() {
+    let (mut client, pool) = setup().await;
+    let (_, owner_id, org_id) =
+        register_and_login(&mut client, "owner-del@example.com", "Owner Del").await;
+    let (_, admin_id, _) =
+        register_and_login(&mut client, "root-del@example.com", "Root Del").await;
+    sqlx::query("UPDATE users SET user_type = 'super_admin' WHERE id = ?")
+        .bind(&admin_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let config = philand_configs::IdentityServiceConfig::from_env().expect("identity config");
+    let biz = IdentityBiz::new(
+        IdentityRepository::from_pool(Arc::new(pool.clone())),
+        config,
+        None,
+        Arc::new(philand_notify::NoopMailer::new()),
+    );
+
+    // The owner still has an organization: a clear, actionable refusal, not an internal error.
+    let err = match biz.delete_user(&admin_id, &owner_id).await {
+        Err(err) => err,
+        Ok(_) => panic!("owner of an organization must not be deletable"),
+    };
+    assert_eq!(err.code(), tonic::Code::FailedPrecondition);
+    assert!(err.message().contains("organization"), "{}", err.message());
+
+    // Once the organization is gone the user can be deleted.
+    biz.delete_organization_admin(&admin_id, &org_id)
+        .await
+        .unwrap();
+    biz.delete_user(&admin_id, &owner_id).await.unwrap();
+}

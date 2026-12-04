@@ -217,6 +217,14 @@ impl IdentityBiz {
             .await
             .map_err(Self::map_internal_error)?;
 
+        // A disabled account, or one whose type changed (the type is a token
+        // claim), must not keep using tokens issued before the change.
+        let type_changed = next_user_type != user_type_from_db(&existing.user_type);
+        let now_disabled = next_status != BaseStatus::BsActive && is_current_active;
+        if type_changed || now_disabled {
+            self.end_sessions(user_id).await?;
+        }
+
         let user = self
             .repo
             .find_user_by_id(user_id)
@@ -265,6 +273,19 @@ impl IdentityBiz {
                     "Cannot delete the last active super admin",
                 ));
             }
+        }
+
+        // The database refuses to drop an owner while their organizations exist; say so plainly
+        // instead of surfacing a foreign-key error as an internal failure.
+        let owned = self
+            .repo
+            .count_organizations_owned_by(user_id)
+            .await
+            .map_err(Self::map_internal_error)?;
+        if owned > 0 {
+            return Err(Status::failed_precondition(format!(
+                "User owns {owned} organization(s); delete or reassign them first"
+            )));
         }
 
         self.repo
