@@ -120,6 +120,22 @@ async fn main() -> anyhow::Result<()> {
     }
 
     // Seed the initial super-admin user (idempotent — skips if already exists)
+    // Purge audit rows past retention once at start-up and then daily.
+    {
+        let biz = biz.clone();
+        tokio::spawn(async move {
+            let mut tick = tokio::time::interval(std::time::Duration::from_secs(24 * 60 * 60));
+            loop {
+                tick.tick().await;
+                match biz.purge_old_audit_logs().await {
+                    Ok(0) => {}
+                    Ok(n) => tracing::info!("purged {n} audit log rows past retention"),
+                    Err(e) => tracing::warn!("audit log purge failed: {e}"),
+                }
+            }
+        });
+    }
+
     if let Err(e) = biz.init_super_admin().await {
         tracing::warn!(
             "Failed to init super admin (may already exist): {}",

@@ -34,6 +34,10 @@ pub struct Claims {
     /// `#[serde(default)]` keeps tokens issued before this claim valid.
     #[serde(default)]
     pub jti: String,
+    /// Issued-at (unix seconds). Compared with `users.tokens_valid_after` to
+    /// end sessions on demand; `0` on tokens minted before this claim.
+    #[serde(default)]
+    pub iat: usize,
     pub exp: usize,
 }
 
@@ -56,6 +60,7 @@ impl IdentityBiz {
             org_id: org_id.to_owned(),
             user_type: db_user.user_type.clone(),
             jti: uuid::Uuid::new_v4().to_string(),
+            iat: Utc::now().timestamp() as usize,
             exp: (Utc::now() + Duration::hours(24)).timestamp() as usize,
         };
 
