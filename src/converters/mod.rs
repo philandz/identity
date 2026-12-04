@@ -248,8 +248,14 @@ impl From<DbUser> for user::User {
             }),
             email: db_user.email.clone(),
             has_password: !db_user.password_hash.is_empty(),
-            last_login_at: db_user.last_login_at.map(|t| t.timestamp_millis()).unwrap_or(0),
-            last_seen_at: db_user.last_seen_at.map(|t| t.timestamp_millis()).unwrap_or(0),
+            last_login_at: db_user
+                .last_login_at
+                .map(|t| t.timestamp_millis())
+                .unwrap_or(0),
+            last_seen_at: db_user
+                .last_seen_at
+                .map(|t| t.timestamp_millis())
+                .unwrap_or(0),
             login_count: db_user.login_count.unwrap_or(0) as i32,
             failed_login_count: db_user.failed_login_count.unwrap_or(0) as i32,
             password_hash: db_user.password_hash,

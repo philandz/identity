@@ -497,7 +497,10 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         self.biz
-            .require_permission(&claims.sub, crate::manager::biz::authz::Permission::ManageAnyUser)
+            .require_permission(
+                &claims.sub,
+                crate::manager::biz::authz::Permission::ManageAnyUser,
+            )
             .await?;
         let resp = self.biz.get_resend_config().await?;
         Ok(Response::new(resp))
@@ -557,7 +560,10 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         self.biz
-            .require_permission(&claims.sub, crate::manager::biz::authz::Permission::ManageAnyUser)
+            .require_permission(
+                &claims.sub,
+                crate::manager::biz::authz::Permission::ManageAnyUser,
+            )
             .await?;
         Ok(Response::new(self.biz.get_system_config().await?))
     }
@@ -654,7 +660,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.force_sign_out_user(&claims.sub, &req.user_id).await?))
+        Ok(Response::new(
+            self.biz
+                .force_sign_out_user(&claims.sub, &req.user_id)
+                .await?,
+        ))
     }
 
     async fn send_password_reset_admin(
@@ -664,7 +674,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.send_password_reset_admin(&claims.sub, &req.user_id).await?))
+        Ok(Response::new(
+            self.biz
+                .send_password_reset_admin(&claims.sub, &req.user_id)
+                .await?,
+        ))
     }
 
     async fn change_user_email_admin(
@@ -674,7 +688,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.change_user_email_admin(&claims.sub, &req.user_id, &req.email).await?))
+        Ok(Response::new(
+            self.biz
+                .change_user_email_admin(&claims.sub, &req.user_id, &req.email)
+                .await?,
+        ))
     }
 
     async fn unlink_google_admin(
@@ -684,7 +702,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.unlink_google_admin(&claims.sub, &req.user_id).await?))
+        Ok(Response::new(
+            self.biz
+                .unlink_google_admin(&claims.sub, &req.user_id)
+                .await?,
+        ))
     }
 
     async fn transfer_organization_owner_admin(
@@ -694,7 +716,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.transfer_organization_owner_admin(&claims.sub, &req.org_id, &req.new_owner_user_id).await?))
+        Ok(Response::new(
+            self.biz
+                .transfer_organization_owner_admin(&claims.sub, &req.org_id, &req.new_owner_user_id)
+                .await?,
+        ))
     }
 
     async fn add_org_member_admin(
@@ -704,7 +730,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.add_org_member_admin(&claims.sub, &req.org_id, &req.user_id, req.role).await?))
+        Ok(Response::new(
+            self.biz
+                .add_org_member_admin(&claims.sub, &req.org_id, &req.user_id, req.role)
+                .await?,
+        ))
     }
 
     async fn change_org_member_role_admin(
@@ -714,7 +744,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.change_org_member_role_admin(&claims.sub, &req.org_id, &req.user_id, req.role).await?))
+        Ok(Response::new(
+            self.biz
+                .change_org_member_role_admin(&claims.sub, &req.org_id, &req.user_id, req.role)
+                .await?,
+        ))
     }
 
     async fn remove_org_member_admin(
@@ -724,7 +758,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.remove_org_member_admin(&claims.sub, &req.org_id, &req.user_id).await?))
+        Ok(Response::new(
+            self.biz
+                .remove_org_member_admin(&claims.sub, &req.org_id, &req.user_id)
+                .await?,
+        ))
     }
 
     async fn revoke_invitation_admin(
@@ -734,7 +772,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.revoke_invitation_admin(&claims.sub, &req.org_id, &req.invitation_id).await?))
+        Ok(Response::new(
+            self.biz
+                .revoke_invitation_admin(&claims.sub, &req.org_id, &req.invitation_id)
+                .await?,
+        ))
     }
 
     async fn get_organization_impact_admin(
@@ -744,7 +786,11 @@ impl IdentityService for IdentityHandler {
         let token = extract_bearer_token(&request)?;
         let claims = self.biz.verify_jwt(&token).await?;
         let req = request.into_inner();
-        Ok(Response::new(self.biz.organization_impact_admin(&claims.sub, &req.org_id).await?))
+        Ok(Response::new(
+            self.biz
+                .organization_impact_admin(&claims.sub, &req.org_id)
+                .await?,
+        ))
     }
 
     // -- Workspace modules & user preferences (plan 2026-12-01 M1) --------

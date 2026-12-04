@@ -645,7 +645,11 @@ impl IdentityRepository {
         .bind(truncate(log.target_type, 32))
         .bind(truncate(log.target_id, 64))
         .bind(log.status_code)
-        .bind(if log.payload.is_empty() { None } else { Some(truncate(log.payload, 65_000)) })
+        .bind(if log.payload.is_empty() {
+            None
+        } else {
+            Some(truncate(log.payload, 65_000))
+        })
         .bind(truncate(log.ip, 64))
         .bind(truncate(log.user_agent, 512))
         .bind(truncate(log.request_id, 64))
@@ -732,7 +736,11 @@ impl IdentityRepository {
         for t in &ts_binds {
             data_q = data_q.bind(t);
         }
-        let rows = data_q.bind(limit).bind(offset).fetch_all(&*self.pool).await?;
+        let rows = data_q
+            .bind(limit)
+            .bind(offset)
+            .fetch_all(&*self.pool)
+            .await?;
         Ok((rows, total))
     }
 

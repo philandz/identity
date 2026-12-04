@@ -137,7 +137,9 @@ impl IdentityBiz {
             .map_err(Self::map_internal_error)?
         {
             if other.id != user_id {
-                return Err(Status::already_exists("Another account already uses this e-mail"));
+                return Err(Status::already_exists(
+                    "Another account already uses this e-mail",
+                ));
             }
         }
         self.repo
@@ -188,7 +190,10 @@ impl IdentityBiz {
     // Organizations
     // -----------------------------------------------------------------------
 
-    async fn existing_org(&self, org_id: &str) -> Result<crate::converters::DbOrganization, Status> {
+    async fn existing_org(
+        &self,
+        org_id: &str,
+    ) -> Result<crate::converters::DbOrganization, Status> {
         validate::non_empty_id("org_id", org_id)?;
         self.repo
             .find_organization_by_id(org_id)
@@ -208,10 +213,14 @@ impl IdentityBiz {
         let org = self.existing_org(org_id).await?;
         let new_owner = self.existing_user(new_owner_id).await?;
         if org.owner_user_id == new_owner.id {
-            return Err(Status::invalid_argument("This user already owns the organization"));
+            return Err(Status::invalid_argument(
+                "This user already owns the organization",
+            ));
         }
         if base_status_from_db(&new_owner.status) != BaseStatus::BsActive {
-            return Err(Status::failed_precondition("The new owner's account is disabled"));
+            return Err(Status::failed_precondition(
+                "The new owner's account is disabled",
+            ));
         }
         // The new owner must be (or become) an active member first.
         match self
@@ -222,12 +231,22 @@ impl IdentityBiz {
         {
             None => self
                 .repo
-                .insert_organization_member(org_id, &new_owner.id, OrgRole::OrAdmin, MemberStatus::MsActive)
+                .insert_organization_member(
+                    org_id,
+                    &new_owner.id,
+                    OrgRole::OrAdmin,
+                    MemberStatus::MsActive,
+                )
                 .await
                 .map_err(Self::map_internal_error)?,
             Some(_) => {
                 self.repo
-                    .set_org_membership(org_id, &new_owner.id, OrgRole::OrAdmin, MemberStatus::MsActive)
+                    .set_org_membership(
+                        org_id,
+                        &new_owner.id,
+                        OrgRole::OrAdmin,
+                        MemberStatus::MsActive,
+                    )
                     .await
                     .map_err(Self::map_internal_error)?;
             }
@@ -267,9 +286,9 @@ impl IdentityBiz {
             .await
             .map_err(Self::map_internal_error)?
         {
-            Some((_, status)) if status == "active" => {
-                Err(Status::already_exists("Already a member of this organization"))
-            }
+            Some((_, status)) if status == "active" => Err(Status::already_exists(
+                "Already a member of this organization",
+            )),
             Some(_) => {
                 self.repo
                     .set_org_membership(org_id, &user.id, role, MemberStatus::MsActive)
@@ -301,9 +320,11 @@ impl IdentityBiz {
             .await
             .map_err(Self::map_internal_error)?;
         match membership {
-            Some((role, _)) if org_role_from_db(&role) == OrgRole::OrOwner => Err(
-                Status::failed_precondition("Transfer ownership before changing the owner's membership"),
-            ),
+            Some((role, _)) if org_role_from_db(&role) == OrgRole::OrOwner => {
+                Err(Status::failed_precondition(
+                    "Transfer ownership before changing the owner's membership",
+                ))
+            }
             Some(_) => Ok(()),
             None => Err(Status::not_found("Not a member of this organization")),
         }
@@ -359,7 +380,9 @@ impl IdentityBiz {
             .await
             .map_err(Self::map_internal_error)?;
         if revoked == 0 {
-            return Err(Status::not_found("Invitation not found or already processed"));
+            return Err(Status::not_found(
+                "Invitation not found or already processed",
+            ));
         }
         Ok(ok("Invitation revoked"))
     }

@@ -939,6 +939,8 @@ async fn test_admin_cannot_delete_user_who_still_owns_an_organization() {
     assert!(err.message().contains("organization"), "{}", err.message());
 
     // Once the organization is gone the user can be deleted.
-    biz.delete_organization_admin(&admin_id, &org_id).await.unwrap();
+    biz.delete_organization_admin(&admin_id, &org_id)
+        .await
+        .unwrap();
     biz.delete_user(&admin_id, &owner_id).await.unwrap();
 }

@@ -40,7 +40,8 @@ impl From<DbAuditLog> for AuditLog {
 }
 
 fn ms_to_dt(ms: Option<i64>) -> Option<DateTime<Utc>> {
-    ms.filter(|v| *v > 0).and_then(DateTime::<Utc>::from_timestamp_millis)
+    ms.filter(|v| *v > 0)
+        .and_then(DateTime::<Utc>::from_timestamp_millis)
 }
 
 fn non_empty(v: Option<String>) -> Option<String> {
